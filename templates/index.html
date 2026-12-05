@@ -1,0 +1,182 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AI Database Query Assistant</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}" />
+</head>
+<body>
+  <header class="app-header">
+    <div class="header-inner">
+      <div class="brand">
+        <svg class="brand-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+          <ellipse cx="12" cy="5" rx="9" ry="3"></ellipse>
+          <path d="M3 5v14c0 1.66 4.03 3 9 3s9-1.34 9-3V5"></path>
+          <path d="M3 12c0 1.66 4.03 3 9 3s9-1.34 9-3"></path>
+        </svg>
+        <div>
+          <h1>AI Database Query Assistant</h1>
+          <p class="subtitle">Natural Language to Parameterized SQLite Workbench</p>
+        </div>
+      </div>
+      <div class="header-meta">
+        <span class="badge badge-readonly" title="Queries run in read-only mode unless write operations are explicitly confirmed">Read-Only Safe Mode</span>
+        <span id="active-db-badge" class="badge badge-db">sample.db</span>
+      </div>
+    </div>
+  </header>
+
+  <main class="workspace">
+    <!-- Left Sidebar: Schema & History -->
+    <aside class="sidebar">
+      <section class="panel" aria-labelledby="schema-heading">
+        <div class="panel-header">
+          <h2 id="schema-heading">Database Schema</h2>
+          <button id="refresh-schema-btn" class="btn btn-ghost btn-sm" type="button" title="Refresh schema">Refresh</button>
+        </div>
+
+        <div class="db-select-row">
+          <label for="db-select" class="field-label">Sample Databases</label>
+          <select id="db-select" title="Switch sample database"></select>
+        </div>
+
+        <div class="db-upload-row">
+          <label for="db-file-input" class="field-label">Upload SQLite (.db) File</label>
+          <div class="db-switcher">
+            <input id="db-file-input" type="file" accept=".db" />
+            <button id="upload-db-btn" class="btn btn-secondary btn-sm" type="button">Upload</button>
+          </div>
+        </div>
+
+        <div class="db-switcher">
+          <label for="db-path-input" class="sr-only">SQLite database path</label>
+          <input id="db-path-input" type="text" placeholder="database/sample.db" />
+          <button id="load-db-btn" class="btn btn-secondary btn-sm" type="button">Connect</button>
+        </div>
+        <div id="db-switch-error" class="inline-error hidden" role="alert"></div>
+
+        <div id="schema-container" class="schema-list">
+          <p class="muted">Loading schema...</p>
+        </div>
+      </section>
+
+      <section class="panel" aria-labelledby="history-heading">
+        <div class="panel-header">
+          <h2 id="history-heading">Query History</h2>
+          <button id="clear-history-btn" class="btn btn-ghost btn-sm" type="button">Clear</button>
+        </div>
+
+        <div id="stats-bar" class="stats-grid">
+          <div class="stat-item">
+            <span class="stat-value" id="stat-total">0</span>
+            <span class="stat-label">Total</span>
+          </div>
+          <div class="stat-item">
+            <span class="stat-value" id="stat-success">0</span>
+            <span class="stat-label">Success</span>
+          </div>
+          <div class="stat-item">
+            <span class="stat-value" id="stat-failed">0</span>
+            <span class="stat-label">Errors</span>
+          </div>
+        </div>
+
+        <ul id="history-list" class="history-list">
+          <li class="muted">No queries executed yet.</li>
+        </ul>
+      </section>
+    </aside>
+
+    <!-- Main Query & Results Area -->
+    <section class="main-content">
+      <section class="panel query-panel" aria-labelledby="query-heading">
+        <div class="panel-header">
+          <h2 id="query-heading">Ask a Question</h2>
+          <span class="muted small">Plain English &rarr; Validated SQLite</span>
+        </div>
+
+        <form id="query-form">
+          <label for="question-input" class="sr-only">Natural language question</label>
+          <textarea
+            id="question-input"
+            rows="3"
+            placeholder="e.g., Find students from Chennai older than 20"
+            required
+          ></textarea>
+
+          <div class="query-actions">
+            <div class="action-buttons">
+              <button id="run-query-btn" class="btn btn-primary" type="submit">Run Query</button>
+              <button id="clear-input-btn" class="btn btn-secondary" type="button">Clear</button>
+            </div>
+            <span class="shortcut-hint">Ctrl + Enter to run</span>
+          </div>
+        </form>
+
+        <div class="samples-block">
+          <span class="samples-label">Try sample questions:</span>
+          <div id="sample-queries" class="sample-chips">
+            <button type="button" class="chip" data-query="Show all students">Show all students</button>
+            <button type="button" class="chip" data-query="Show student names and grades">Student names &amp; grades</button>
+            <button type="button" class="chip" data-query="Find students from Chennai">Students from Chennai</button>
+            <button type="button" class="chip" data-query="Find students older than 20">Older than 20</button>
+            <button type="button" class="chip" data-query="Count all students">Count all students</button>
+            <button type="button" class="chip" data-query="Show the top 3 students">Top 3 students</button>
+            <button type="button" class="chip" data-query="Sort students by age">Sort by age</button>
+            <button type="button" class="chip" data-query="Find the average student age">Average student age</button>
+            <button type="button" class="chip" data-query="Count students in each city">Students per city</button>
+            <button type="button" class="chip" data-query="Show students whose grade is A">Grade is A</button>
+            <button type="button" class="chip" data-query="Show students enrolled in each course">Students per course (JOIN)</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Status / NL Response / Confirmation Banner -->
+      <div id="status-banner" class="status-banner hidden" role="status" aria-live="polite">
+        <div class="status-body">
+          <strong id="status-title"></strong>
+          <p id="status-message"></p>
+        </div>
+        <div id="confirm-actions" class="confirm-actions hidden">
+          <button id="confirm-write-btn" class="btn btn-danger btn-sm" type="button">Confirm &amp; Execute</button>
+          <button id="cancel-write-btn" class="btn btn-secondary btn-sm" type="button">Cancel</button>
+        </div>
+      </div>
+
+      <!-- Generated SQL Panel -->
+      <section class="panel" aria-labelledby="sql-heading">
+        <div class="panel-header">
+          <h2 id="sql-heading">Generated SQL</h2>
+          <div id="intent-meta" class="intent-meta hidden">
+            <span id="intent-badge" class="badge badge-intent">SELECT</span>
+            <span id="intent-source" class="muted small"></span>
+          </div>
+        </div>
+        <pre id="sql-output" class="sql-code">No query generated yet.</pre>
+        <div id="sql-params-row" class="sql-params hidden">
+          <span class="params-label">Bound Parameters:</span>
+          <code id="sql-params-value"></code>
+        </div>
+      </section>
+
+      <!-- Query Results Table -->
+      <section class="panel results-panel" aria-labelledby="results-heading">
+        <div class="panel-header">
+          <h2 id="results-heading">Query Results</h2>
+          <div id="results-meta" class="results-meta hidden">
+            <span id="row-count-badge" class="badge badge-neutral">0 rows</span>
+            <span id="exec-time-badge" class="muted small"></span>
+          </div>
+        </div>
+
+        <div id="results-container" class="table-wrapper">
+          <p class="muted">Run a natural language query to see results.</p>
+        </div>
+      </section>
+    </section>
+  </main>
+
+  <script src="{{ url_for('static', filename='js/app.js') }}"></script>
+</body>
+</html>
